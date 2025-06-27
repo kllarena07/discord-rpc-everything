@@ -48,6 +48,7 @@ struct Assets {
 
 #[derive(Serialize)]
 struct Activity {
+    application_id: String,
     details: String,
     state: String,
     assets: Assets,
@@ -92,8 +93,9 @@ async fn main() {
             args: Args {
                 pid: 12345,
                 activity: Activity {
-                    details: "Hello X!".to_string(),
-                    state: "Warp made this program.".to_string(),
+                    application_id: "1388287807533092985".to_string(),
+                    details: "In ...".to_string(),
+                    state: "Working on ...".to_string(),
                     assets: Assets {
                         large_image: "large_image_key".to_string(),
                         large_text: "Large image tooltip".to_string(),
