@@ -67,6 +67,74 @@ struct Command {
     nonce: String,
 }
 
+use objc2::runtime::*;
+use objc2::*;
+use objc2_app_kit::*;
+use objc2_foundation::*;
+
+struct FrontmostAppDetector;
+
+type NotificationCallback = fn(&mut NSNotification);
+
+impl FrontmostAppDetector {
+    fn init(callback: NotificationCallback) {
+        static mut CALLBACK: Option<NotificationCallback> = None;
+        unsafe {
+            CALLBACK = Some(callback);
+        }
+
+        let mut builder = ClassBuilder::new(c"AppObserver", NSObject::class())
+            .expect("a class with name AppObserver likely already exists.");
+
+        unsafe extern "C" fn init(this: *mut AnyObject, _sel: Sel) -> *mut AnyObject {
+            let this: *mut AnyObject = msg_send![super(this, NSObject::class()), init];
+            this
+        }
+
+        unsafe extern "C" fn application_activated(
+            _this: *mut AnyObject,
+            _sel: Sel,
+            notification: *mut NSNotification,
+        ) {
+            unsafe {
+                let dereference_notif: &mut NSNotification = &mut *notification;
+                if let Some(callback) = CALLBACK {
+                    callback(dereference_notif);
+                }
+            }
+        }
+
+        unsafe {
+            builder.add_method(
+                sel!(init),
+                init as unsafe extern "C" fn(*mut AnyObject, Sel) -> *mut AnyObject,
+            );
+            builder.add_method(
+                sel!(applicationActivated:),
+                application_activated
+                    as unsafe extern "C" fn(*mut AnyObject, Sel, *mut NSNotification),
+            );
+        }
+
+        let app_observer_class = builder.register();
+
+        unsafe {
+            let observer: *mut AnyObject = msg_send![app_observer_class, alloc];
+            let observer: *mut AnyObject = msg_send![observer, init];
+
+            let workspace = NSWorkspace::sharedWorkspace();
+            let notification_center = workspace.notificationCenter();
+
+            notification_center.addObserver_selector_name_object(
+                &*(observer as *const AnyObject),
+                sel!(applicationActivated:),
+                Some(NSWorkspaceDidActivateApplicationNotification),
+                None,
+            );
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() {
     let url = "ws://127.0.0.1:6463";
@@ -115,5 +183,56 @@ async fn main() {
             .expect("Failed to send message");
     } else {
         println!("Unexpected event: {}", json.evt);
+    }
+
+    fn handle_app_change(notification: &mut NSNotification) {
+        unsafe {
+            let user_info = &*notification.userInfo().expect("User info returned None");
+            let object = &*user_info
+                .objectForKey(NSWorkspaceApplicationKey)
+                .expect("Error getting NSWorkspaceApplicationKey Value");
+            let key_value: &NSRunningApplication = object
+                .downcast_ref::<NSRunningApplication>()
+                .expect("Value is not an NSRunningApplication");
+            println!(
+                "Application activated: {:?}",
+                key_value
+                    .localizedName()
+                    .expect("Failed to capture application localizedName")
+            );
+
+            let command = Command {
+                cmd: "SET_ACTIVITY".to_string(),
+                args: Args {
+                    pid: 12345,
+                    activity: Activity {
+                        application_id: "1388287807533092985".to_string(),
+                        details: "In ...".to_string(),
+                        state: "Working on ...".to_string(),
+                        assets: Assets {
+                            large_image: "large_image_key".to_string(),
+                            large_text: "Large image tooltip".to_string(),
+                            small_image: "small_image_key".to_string(),
+                            small_text: "Small image tooltip".to_string(),
+                        },
+                    },
+                },
+                nonce: "activity-update".to_string(),
+            };
+
+            let json = serde_json::to_string(&command).expect("Failed to serialize command");
+
+            write
+                .send(Message::Text(json.into()))
+                .await
+                .expect("Failed to send message");
+        }
+    }
+
+    FrontmostAppDetector::init(handle_app_change);
+
+    unsafe {
+        let current_run_loop = NSRunLoop::currentRunLoop();
+        current_run_loop.run();
     }
 }
