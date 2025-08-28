@@ -151,39 +151,8 @@ fn main() {
 
     let json: Payload = serde_json::from_str(&connect_response.to_string()).unwrap();
 
-    if json.evt == "READY" {
-        println!("Attempting to set activity");
-
-        let command = Command {
-            cmd: "SET_ACTIVITY".to_string(),
-            args: Args {
-                pid: 12345,
-                activity: Activity {
-                    application_id: "1388287807533092985".to_string(),
-                    details: "Getting freaky".to_string(),
-                    state: "With your mom.".to_string(),
-                    assets: Assets {
-                        large_image: "large_image_key".to_string(),
-                        large_text: "Large image tooltip".to_string(),
-                        small_image: "small_image_key".to_string(),
-                        small_text: "Small image tooltip".to_string(),
-                    },
-                },
-            },
-            nonce: "activity-update".to_string(),
-        };
-
-        let json = serde_json::to_string(&command).expect("Failed to serialize command");
-
-        socket
-            .lock()
-            .unwrap()
-            .send(Message::Text(json.into()))
-            .expect("Failed to send message");
-
-        println!("Activity set successfully");
-    } else {
-        println!("Unexpected event: {}", json.evt);
+    if json.evt != "READY" {
+        panic!("Unexpected event: {}", json.evt);
     }
 
     let handle_app_change = move |notification: &mut NSNotification| unsafe {
