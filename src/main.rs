@@ -117,13 +117,13 @@ struct Assets {
 struct Activity {
     application_id: String,
     details: String,
-    state: String,
+    state: Option<String>,
     assets: Assets,
 }
 
 #[derive(Serialize)]
 struct Args {
-    pid: u32,
+    pid: Option<u32>,
     activity: Activity,
 }
 
@@ -177,11 +177,11 @@ fn main() {
             let command = Command {
                 cmd: "SET_ACTIVITY".to_string(),
                 args: Args {
-                    pid: 12345,
+                    pid: None,
                     activity: Activity {
                         application_id: "1388287807533092985".to_string(),
                         details: format!("In {}", localized_name),
-                        state: "Getting freaky with your mom".to_string(),
+                        state: None,
                         assets: Assets {
                             large_image: "large_image_key".to_string(),
                             large_text: "Large image tooltip".to_string(),
