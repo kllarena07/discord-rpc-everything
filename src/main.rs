@@ -7,6 +7,15 @@ use std::sync::Mutex;
 use tungstenite::{Message, connect};
 use url::Url;
 
+macro_rules! start_nsrunloop {
+    () => {
+        unsafe {
+            let current_run_loop = NSRunLoop::currentRunLoop();
+            current_run_loop.run();
+        }
+    };
+}
+
 struct FrontmostAppDetector;
 
 impl FrontmostAppDetector {
@@ -207,8 +216,5 @@ fn main() {
 
     FrontmostAppDetector::init(handle_app_change);
 
-    unsafe {
-        let current_run_loop = NSRunLoop::currentRunLoop();
-        current_run_loop.run();
-    }
+    start_nsrunloop!();
 }
