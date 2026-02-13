@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use tungstenite::{connect, stream::MaybeTlsStream, WebSocket};
+use tungstenite::{WebSocket, connect, stream::MaybeTlsStream};
 use url::Url;
 
 #[derive(Debug, Serialize, Deserialize)]
